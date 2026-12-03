@@ -1,0 +1,19 @@
+# Cloudflare Workers config for the Enrollment System
+# Setup:
+#   1. npx wrangler d1 create enrollment-db      (paste the database_id below)
+#   2. npx wrangler d1 execute enrollment-db --remote --file=schema.sql
+#   3. npx wrangler secret put ADMIN_PASSWORD
+#   4. npx wrangler deploy
+
+name = "enrollment-system"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "enrollment-db"
+database_id = "PASTE_YOUR_DATABASE_ID_HERE"

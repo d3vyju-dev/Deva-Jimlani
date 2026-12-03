@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Enrollment</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; background: #f5f6fa; color: #222; }
+  h1 { font-size: 1.5rem; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  input, select, button { width: 100%; padding: 10px; margin-top: 8px; font-size: 1rem; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; }
+  button { background: #2f6fed; color: #fff; border: none; cursor: pointer; }
+  button.small { width: auto; background: #d33; padding: 6px 10px; margin: 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #msg { padding: 10px; border-radius: 6px; display: none; margin-bottom: 12px; }
+  .ok { background: #dff5e1; } .err { background: #fde0e0; }
+  a { color: #2f6fed; }
+</style>
+</head>
+<body>
+<h1>Course Enrollment</h1>
+<div id="msg"></div>
+
+<div class="card">
+  <h3>Enroll</h3>
+  <input id="name" placeholder="Your name">
+  <input id="email" type="email" placeholder="Your email">
+  <select id="course"></select>
+  <button onclick="enroll()">Enroll</button>
+</div>
+
+<div class="card">
+  <h3>My courses</h3>
+  <button onclick="loadMine()">Show my courses</button>
+  <div id="mine"></div>
+</div>
+
+<p><a href="/admin.html">Admin</a></p>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function show(text, ok) {
+  const m = $("msg");
+  m.textContent = text;
+  m.className = ok ? "ok" : "err";
+  m.style.display = "block";
+}
+
+async function loadCourses() {
+  const res = await fetch("/api/courses");
+  const courses = await res.json();
+  $("course").innerHTML = "";
+  courses.forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.course_id;
+    o.textContent = `${c.title} (${c.credits} cr) - ${c.seats_left} seats left`;
+    $("course").appendChild(o);
+  });
+}
+
+async function enroll() {
+  const res = await fetch("/api/enroll", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: $("name").value, email: $("email").value, course_id: $("course").value })
+  });
+  const data = await res.json();
+  show(data.message || data.error, res.ok);
+  loadCourses();
+  if (res.ok) loadMine();
+}
+
+async function loadMine() {
+  const email = $("email").value;
+  if (!email) return show("Enter your email first.", false);
+  const res = await fetch("/api/my-courses?email=" + encodeURIComponent(email));
+  const list = await res.json();
+  const box = $("mine");
+  box.innerHTML = "";
+  if (!list.length) box.textContent = "No courses yet.";
+  list.forEach(c => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginTop = "8px";
+    const label = document.createElement("span");
+    label.textContent = `${c.title} (${c.credits} cr)`;
+    const btn = document.createElement("button");
+    btn.className = "small";
+    btn.textContent = "Drop";
+    btn.onclick = () => drop(c.enrollment_id);
+    row.append(label, btn);
+    box.appendChild(row);
+  });
+}
+
+async function drop(id) {
+  await fetch("/api/drop", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: $("email").value, enrollment_id: id })
+  });
+  loadMine();
+  loadCourses();
+}
+
+loadCourses();
+</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Enrollment</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; background: #f5f6fa; color: #222; }
+  h1 { font-size: 1.5rem; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  input, button { width: 100%; padding: 10px; margin-top: 8px; font-size: 1rem; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; }
+  button { background: #2f6fed; color: #fff; border: none; cursor: pointer; }
+  button.small { width: auto; background: #d33; padding: 6px 10px; margin: 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+  .muted { color: #666; font-size: .85rem; }
+  #msg { padding: 10px; border-radius: 6px; display: none; margin-bottom: 12px; background: #fde0e0; }
+  a { color: #2f6fed; }
+</style>
+</head>
+<body>
+<h1>Admin</h1>
+<div id="msg"></div>
+
+<div class="card">
+  <input id="pw" type="password" placeholder="Admin password">
+  <button onclick="loadAll()">Log in</button>
+</div>
+
+<div class="card">
+  <h3>Add course</h3>
+  <input id="title" placeholder="Course title">
+  <input id="credits" type="number" placeholder="Credits (3)">
+  <input id="capacity" type="number" placeholder="Capacity (30)">
+  <button onclick="addCourse()">Add course</button>
+</div>
+
+<div class="card">
+  <h3>All enrollments</h3>
+  <div id="list"></div>
+</div>
+
+<p><a href="/">Back to enrollment page</a></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const headers = () => ({ "Content-Type": "application/json", "x-admin-password": $("pw").value });
+
+function error(text) {
+  const m = $("msg");
+  m.textContent = text;
+  m.style.display = text ? "block" : "none";
+}
+
+async function loadAll() {
+  const res = await fetch("/api/admin/enrollments", { headers: headers() });
+  const data = await res.json();
+  if (!res.ok) return error(data.error);
+  error("");
+  const box = $("list");
+  box.innerHTML = "";
+  if (!data.length) box.textContent = "No enrollments yet.";
+  data.forEach(e => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const info = document.createElement("div");
+    info.textContent = `${e.name} - ${e.title}`;
+    const sub = document.createElement("div");
+    sub.className = "muted";
+    sub.textContent = e.email;
+    info.appendChild(sub);
+    const btn = document.createElement("button");
+    btn.className = "small";
+    btn.textContent = "Remove";
+    btn.onclick = () => remove(e.enrollment_id);
+    row.append(info, btn);
+    box.appendChild(row);
+  });
+}
+
+async function addCourse() {
+  const res = await fetch("/api/admin/courses", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ title: $("title").value, credits: $("credits").value, capacity: $("capacity").value })
+  });
+  const data = await res.json();
+  if (!res.ok) return error(data.error);
+  error("");
+  $("title").value = $("credits").value = $("capacity").value = "";
+  alert("Course added");
+}
+
+async function remove(id) {
+  await fetch("/api/admin/enrollments?id=" + id, { method: "DELETE", headers: headers() });
+  loadAll();
+}
+</script>
+</body>
+</html>
